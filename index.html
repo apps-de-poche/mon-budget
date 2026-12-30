@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Mon budget</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.frankfurter.dev https://api.coingecko.com https://api.twelvedata.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone-192.png"><link rel="apple-touch-icon" href="icone-192.png"><meta name="apple-mobile-web-app-title" content="Mon budget"><meta name="theme-color" content="#bfe3ee" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#123442" media="(prefers-color-scheme:dark)">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--x0:#bfe3ee;--x1:#fbfbf2;--x2:#fff;--x3:#13242e;--x4:#4a5d66;--x5:#cfd6cf;--x6:#a8551b;--x7:#d6127e;--x8:#fff;--x9:#fff;--x10:#fff;--x11:#fbfbf2;}@media(prefers-color-scheme:dark){:root{--x0:#123442;--x1:#0d1c24;--x2:#152a35;--x3:#eaf3f2;--x4:#a5bac1;--x5:#2c4552;--x6:#e69a62;--x7:#ff6db8;--x8:#2a0418;--x9:#0d1c24;--x10:#2a1204;--x11:#25505f;}}
+
+:root{color-scheme:light dark;--sea:var(--x0);--land:var(--x1);--panel:var(--x2);--ink:var(--x3);--soft:var(--x4);--line:var(--x5);--brown:var(--x6);--mag:var(--x7);--onmag:var(--x8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip;padding-bottom:150px}
+h1,h2,h3,p{margin:0}h1{font-size:20px;font-weight:800}h2{font-size:23px;font-weight:800;line-height:1.15}
+.w{max-width:900px;margin:auto;padding:22px 16px}.sea{background:var(--sea)}.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.big{font-size:clamp(40px,12vw,60px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}.soft{color:var(--soft);font-size:14px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:8px 12px}
+button{cursor:pointer;font-weight:600}.go{background:var(--mag);border-color:var(--mag);color:var(--onmag)}:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:none;padding:6px 12px}.seg [aria-pressed=true]{background:var(--ink);color:var(--land)}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}label input,label select{font-size:16px;font-weight:400;width:100%}
+.item{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;padding:12px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;font-weight:400}.item b{font-weight:600;display:block}.num{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;text-align:right}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<style>#verrou,#voile{position:fixed;inset:0;z-index:20;background:var(--sea);overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 16px 40px}#voile{z-index:30}#vf{display:grid;gap:14px;max-width:420px;margin:4vh auto 0}#vf h1{font-size:32px;line-height:1.1}#vf .go{min-height:50px}.coche{display:flex!important;align-items:center;gap:12px;font-weight:400;font-size:15px;min-height:44px}.coche input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--mag)}#verr{color:var(--ko);font-weight:600;min-height:24px}.avis{background:var(--panel);border-radius:10px;padding:14px;font-size:15px}.avis b{display:block}.avis button{margin-top:10px}</style>
+<div id="verrou"><form id="vf"><h1>Mon budget</h1><p>Ouverture…</p></form></div><div id="voile" hidden></div>
+
+<style>:root{--ok:#17693a;--ko:#b3261e}@media(prefers-color-scheme:dark){:root{--ok:#4ade80;--ko:#ff8a80}}.ic{width:44px;padding:0;display:grid;place-items:center;background:none;border-color:transparent;flex:none}.ic[aria-pressed=true]{background:var(--ink);color:var(--land)}#sonde{position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden}:root{--tt:0px;--hh:94px}#cale{height:var(--hh)}#top{position:fixed;inset:0 0 auto;height:var(--hh);background:var(--sea);z-index:2}#tit{position:absolute;top:var(--tt);left:72px;right:72px;height:44px;line-height:44px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rac{position:absolute;left:16px;right:16px;bottom:3px;display:flex;gap:8px;align-items:center}#rac button{white-space:nowrap}#bil[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}#oeil{flex:none}#oeil button{width:38px;min-height:42px;padding:0;font-size:13px;font-weight:700;display:grid;place-items:center}.d1 input[inputmode]:not(#q-amt),.d2 dialog input:not([type]):not([inputmode]),.d1 textarea,.d2 textarea{-webkit-text-security:disc}.d1 textarea,.d2 textarea{filter:blur(4px)}html,body{touch-action:pan-y pinch-zoom}#app>section>.sea>.w,#app>section>.w:first-child{padding-top:14px}</style><div id="sonde"></div><div id="top"><h1 id="tit"></h1><div id="rac"><button id="bil" data-act="bilan">Bilan</button><div class="seg" id="oeil" role="group" aria-label="Masquer"><button data-act="disc" data-v="0" aria-label="Tout afficher"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button><button data-act="disc" data-v="1" aria-label="Masquer les montants">123</button><button data-act="disc" data-v="2" aria-label="Masquer les noms">Abc</button><button data-act="disc" data-v="3" aria-label="Masquer les montants et les noms">•••</button></div><span style="flex:1"></span><button class="ic" id="tend" data-act="tend" hidden></button><button class="ic" id="gear" data-act="reglages" aria-label="Réglages"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/><path stroke-width="3" d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4M4.8 4.8l2.4 2.4M16.8 16.8l2.4 2.4M4.8 19.2l2.4-2.4M16.8 7.2l2.4-2.4"/></svg></button></div></div><div class="sea" id="cale"></div>
+<p id="msg" class="w soft" role="status">Chargement de tes comptes…</p>
+<main id="app" hidden>
+
+<section id="v-vue">
+<style>
+#parcur{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0 0 14px;font-size:18px}#parcur dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#map{display:grid;gap:4px;margin-top:16px}#map .g{display:flex;gap:4px}#map .c{border:0;border-radius:4px;text-align:left;padding:8px;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:start;font-size:14px;line-height:1.2;min-width:80px;flex-basis:0}
+#map .c{padding:7px}#map .c span:first-child{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#map .c span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#map .g0 .c{background:var(--x3);color:var(--x9)}#map .g1 .c{background:var(--x6);color:var(--x10)}#map .g2 .c{background:var(--x11);color:var(--ink)}
+#map .g3 .c{background:var(--mag);color:var(--onmag)}#map h3{font-size:14px;font-weight:600;margin-top:6px;display:flex;justify-content:space-between}
+#quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}#quick .full{grid-column:1/-1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{padding:6px 12px;font-weight:400}.chips [aria-pressed=true]{background:var(--ink);color:var(--land);font-weight:600}
+#day dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:12px 0 0;font-size:15px}#day dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<div class="sea"><div class="w" id="day" style="padding-bottom:12px"></div></div><div class="w" id="guide" hidden style="padding-bottom:0"></div><div class="w" id="sauv" hidden style="padding-bottom:0"><div class="row"><span><b id="sauv-t"></b><span class="soft" style="display:block">Tes données sont seulement sur cet appareil.</span></span><button data-act="sauver">Sauvegarder</button></div></div>
+<div class="w"><h2>Noter un achat</h2>
+<form id="quick" autocomplete="off">
+<label>Montant<input id="q-amt" inputmode="decimal" placeholder="0,00" required></label>
+<label>Devise<select id="q-cur"><option value="EUR">€</option><option value="CHF">CHF</option></select></label>
+<div class="chips full" id="q-cat" role="group" aria-label="Catégorie"></div>
+<label>Payé avec<select id="q-acc"></select></label>
+<label>Date (vide : aujourd’hui)<input id="q-date" type="date"></label>
+<label class="full">Détail (facultatif)<input id="q-lab" placeholder="Migros, essence, cadeau…"></label>
+<button class="go full">Ajouter l'achat</button></form><div class="row" style="margin-top:28px"><h2>Achats du jour</h2><span class="num" id="j-tot"></span></div><div id="j-ops"></div></div>
+</section>
+
+<section id="v-comptes" hidden>
+<div class="sea"><div class="w"><dl id="parcur"></dl><p style="font-weight:600">Solde total</p><p class="big" id="total"></p><p class="soft" id="totnote"></p>
+<div class="row" style="margin-top:14px"><div class="seg" id="by" role="group" aria-label="Regrouper par"><button data-act="by" data-v="cat">Catégorie</button><button data-act="by" data-v="place">Pays</button><button data-act="by" data-v="cur">Devise</button></div><button data-act="soldes">Mettre à jour les soldes</button></div>
+<div id="map"></div></div></div>
+<div class="w"><div class="row"><h2>Mes comptes</h2><div class="row"><button data-act="mvt">Virement ou entrée</button><button data-act="acc">Ajouter un compte</button><button data-act="cats">Catégories</button></div></div><div id="accs"></div></div></section>
+
+<section id="v-achats" hidden>
+<style>.bar{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;padding:5px 0;font-size:15px}.bar i{display:block;height:18px;border-radius:3px;background:var(--mag);min-width:3px}</style>
+<div class="w"><div class="row"><button data-act="mon" data-v="-1" aria-label="Mois précédent">←</button><h2 id="mname"></h2><button data-act="mon" data-v="1" aria-label="Mois suivant">→</button></div>
+<p class="big" id="mtot" style="margin-top:14px"></p><p class="soft" id="mcmp"></p><div id="cats" style="margin:14px 0"></div>
+<label>Rechercher<input id="find" type="search" placeholder="Un achat, une catégorie, un compte"></label><div class="chips" id="flt" role="group" aria-label="Mouvements affichés" style="margin:14px 0 4px"><button data-act="flt" data-v="achat">Achats</button><button data-act="flt" data-v="autre">Charges et virements</button><button data-act="flt" data-v="tout">Tout</button></div><div id="ops"></div>
+<button data-act="copy" style="margin-top:16px">Copier la liste pour Excel</button></div></section>
+
+<section id="v-bourse" hidden>
+<style>.prog{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:10px 0 4px}.prog i{display:block;height:100%;background:var(--mag)}.up{color:var(--mag)}.pli{color:var(--brown);font-weight:800!important}.pli>span:first-child::before{content:'';display:inline-block;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:12px;vertical-align:2px}.pli[aria-expanded=true]>span:first-child::before{transform:rotate(45deg);vertical-align:4px}.ms{margin:26px 0 2px;font-size:19px;font-weight:800;color:var(--brown)}#v-bourse h3{font-size:19px;font-weight:800;margin-top:28px}</style>
+<div class="sea"><div class="w"><div class="seg" id="b-cl" role="group" aria-label="Type de placement" style="width:max-content;margin-bottom:16px"><button data-act="cl" data-v="action">Actions</button><button data-act="cl" data-v="crypto">Crypto</button></div><p class="soft" id="b-lab"></p><p class="big" id="b-tot"></p><p class="soft" id="b-note"></p><div id="b-div"></div><label id="b-but" style="margin-top:10px"><span>Régler l’objectif : <b id="b-butv"></b> par mois</span><input type="range" id="b-rng" min="5" max="200" step="1" style="padding:0;border:0;background:none;accent-color:var(--mag)"></label></div></div>
+<div class="w"><div class="row" style="justify-content:start"><button class="go" data-act="ordre">Noter un achat ou une vente</button><button data-act="auto" id="b-auto">Actualiser les cours</button></div><p class="soft" id="b-maj" style="margin-top:10px"></p>
+<div id="b-dv"></div><h3>Achats prévus</h3><p class="soft" id="p-note"></p><div id="plans"></div><button data-act="plan" style="margin-top:12px">Prévoir un achat</button>
+<div class="row" style="margin-top:28px"><h3 style="margin:0">Mes lignes</h3><button data-act="aff">Affichage</button></div><label style="margin-top:8px">Trier par<select id="b-tri"><option value="val">Valeur, de la plus grande à la plus petite</option><option value="pct">Gain en %, du plus haut au plus bas</option><option value="gain">Gain en €, du plus haut au plus bas</option><option value="nom">Nom, de A à Z</option><option value="div">Dividendes par an</option></select></label><div id="lignes"></div>
+<div class="row" style="justify-content:start;margin-top:14px"><button data-act="cours">Saisir les cours à la main</button><button data-act="coller">Coller une liste</button><button data-act="depart">Montant pas encore détaillé</button></div>
+<h3><button class="item pli" id="b-hist" data-act="hist" style="font-size:19px;color:var(--ink)"><span>Historique</span><span class="num soft" id="b-histn"></span></button></h3><div id="ordres"></div></div><datalist id="titres"></datalist></section>
+
+<section id="v-mensuel" hidden><div class="w"><style>#ong{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:18px}#ong button{padding:9px 0;font-size:12.8px;letter-spacing:-.015em;white-space:nowrap}#ong i{display:inline-block;min-width:15px;height:15px;border-radius:8px;background:var(--mag);color:#fff;font:700 10px/15px system-ui;margin-left:2px;vertical-align:1px}</style><div class="seg" id="ong" role="group" aria-label="Type de paiement"><button data-act="ong" data-v="reg">Régulier</button><button data-act="ong" data-v="fac">Factures</button><button data-act="ong" data-v="pro">Provisions</button><button data-act="ong" data-v="cre">Crédits</button></div>
+<div id="o-reg"><div class="row"><h2>Paiements réguliers</h2><button data-act="rec">Ajouter</button></div><p class="soft">L’argent à payer est mis de côté dans ton budget par jour. Touche une ligne pour la modifier ou la supprimer.</p><div id="recs"></div></div>
+<div id="o-fac" hidden><div class="row"><h2>Factures</h2><button data-act="fac">Ajouter</button></div><p class="soft">Une facture à payer une seule fois. Son montant est retiré du budget par jour jusqu’au paiement.</p><div id="facs"></div></div>
+<div id="o-pro" hidden><div class="row"><h2>Provisions</h2><button data-act="env">Ajouter</button></div><p class="soft">Mets un peu de côté chaque mois pour tes grosses factures : assurance, impôts, entretien.</p><div id="pros"></div></div>
+<div id="o-cre" hidden><div class="row"><h2>Crédits</h2><button data-act="cre">Ajouter</button></div><p class="soft">Prêt, leasing ou achat en plusieurs fois. Chaque mensualité est retirée du budget par jour, et s’arrête toute seule à la fin.</p><div id="cres"></div></div>
+</div></section>
+
+<section id="v-bilan" hidden><style>#bl-c{touch-action:pan-y;display:block;width:100%;margin-top:6px}#bl-c text{fill:var(--soft);font-size:12px;font-variant-numeric:tabular-nums}#bl-t{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:14px}#bl-t th,#bl-t td{padding:9px 0 9px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}#bl-t th:first-child{text-align:left;padding-left:0;white-space:normal;font-weight:600}#bl-t thead th{color:var(--soft);font-weight:600}#bl-t tr:last-child>*{font-weight:800}</style>
+<div class="sea"><div class="w" style="padding-bottom:0"><div class="seg" id="bv" role="group" aria-label="Vue" style="width:max-content"><button data-act="bv" data-v="evo">Évolution</button><button data-act="bv" data-v="ana">Analyse</button></div></div></div><div id="bv-e"><div class="sea"><div class="w"><label>Évolution de<select id="bl-k"></select></label><p class="big" id="bl-v" style="margin-top:14px"></p><p id="bl-e" style="font-weight:600"></p>
+<div class="seg" id="bl-p" role="group" aria-label="Période" style="margin-top:14px;width:max-content"><button data-act="per" data-v="30">1 mois</button><button data-act="per" data-v="91">3 mois</button><button data-act="per" data-v="365">1 an</button><button data-act="per" data-v="0">Tout</button></div>
+<div id="bl-g"></div></div></div>
+<div class="w"><h2>Comparer deux dates</h2><div id="bl-d" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px"><label>Du<input type="date" id="bl-a"></label><label>Au<input type="date" id="bl-b"></label></div><table id="bl-t"></table><p class="soft" id="bl-n" style="margin-top:10px"></p></div></div><div id="bv-a" hidden></div></section>
+
+<section id="v-reglages" hidden><div class="w"><h2>Réglages</h2><div id="sets"></div></div></section>
+</main>
+
+<nav aria-label="Sections"><style>nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:2}nav a{flex:1 1 auto;white-space:nowrap;max-width:180px;text-align:center;padding:12px 0;color:var(--ink);text-decoration:none;font-size:13.5px;border-radius:8px}nav a[aria-current]{background:var(--sea);font-weight:800}</style>
+<a href="#vue">Aujourd’hui</a><a href="#comptes">Comptes</a><a href="#achats">Achats</a><a href="#bourse" style="position:relative">Bourse<i id="n-bou" hidden role="img" aria-label="Dividende à confirmer" style="position:absolute;top:6px;right:2px;width:8px;height:8px;border-radius:4px;background:var(--mag)"></i></a><a href="#mensuel">À payer</a></nav>
+<style>dialog{border:0;border-radius:14px;background:var(--panel);color:var(--ink);width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));margin:calc(56px + env(safe-area-inset-top,0px)) auto auto;overflow:auto;padding:0}dialog::backdrop{background:#0009}dialog form{display:grid;gap:12px;padding:20px}dialog textarea{font:inherit;color:inherit;width:100%;min-height:170px;border:1px solid var(--line);border-radius:8px;background:var(--land);padding:10px}dialog input,dialog select{background:var(--land)}
+#toast{position:fixed;left:12px;right:12px;bottom:84px;max-width:460px;margin:auto;background:var(--ink);color:var(--land);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:3}#toast button{flex:none;background:none;border-color:currentColor}</style>
+<dialog id="dlg" aria-labelledby="dt"><form id="df"></form></dialog>
+<div id="toast" role="status" hidden><span></span><button data-act="undo">Annuler</button></div>
+<script src="app.js"></script>
+</body></html>
