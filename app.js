@@ -1,8 +1,8 @@
-/* MON BUDGET, version web 2 (30.12.2026), sur la base de la version 21
+/* MON BUDGET, version web 3 (31.12.2026), sur la base de la version 21
    Socle : coffre chiffré, verrouillage, sauvegarde, cours. Aucune donnée ne quitte l'appareil,
    sauf les symboles de titres et de cryptos demandés aux services de cours. */
 'use strict';
-const VERSION = 'web 2', DEMO = !!self.DEMO, $i = i => document.getElementById(i);
+const VERSION = 'web 3', DEMO = !!self.DEMO, $i = i => document.getElementById(i);
 const DEPART = { 'config/main': { show: 'CHF', by: 'cat', rate: 1.082, rateDate: '2026-12-29', v: 18, auto: true, payday: null, marge: 0, but: 20, bourse: false, guide: true, cats: [{ id: 'vie', name: 'Vie courante' }, { id: 'epa', name: 'Épargne' }, { id: 'inv', name: 'Investissement' }] } };
 const jourLocal = (t = Date.now()) => { const d = new Date(t); return new Date(t - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10) };
 function adapter18(D) {
@@ -34,7 +34,7 @@ const transaction = async (mode, f) => { const b = await ouvrirBase(); return ne
 const lireCoffre = () => transaction('readonly', s => s.get('donnees'));
 const poserCoffre = x => transaction('readwrite', s => s.put(x, 'donnees'));
 
-let D = null, C = null, aEcrire = false, boucle = null;
+let codeCourt = false, D = null, C = null, aEcrire = false, boucle = null;
 /* Chaque changement est chiffré puis écrit aussitôt ; les écritures se suivent sans se croiser */
 function ecrire() {
   aEcrire = true;
@@ -65,7 +65,9 @@ const champ = (i, l, a) => `<label>${l}<input id="${i}" class="code" type="passw
 const VOIR = '<label class="coche"><input type="checkbox" id="voir">Afficher le code</label>', ERR = '<p id="verr" role="alert"></p>';
 /* Refuse les codes que n'importe qui essaierait en premier */
 function codeFaible(c) {
-  if (c.length < 6) return 'Le code doit avoir au moins 6 caractères.';
+  if (c.length < 8) return 'Le code doit avoir au moins 8 caractères.';
+  if (/^[\d\s.,/-]+$/.test(c)) return 'Un code fait seulement de chiffres se devine trop vite. Ajoute des mots, par exemple quatre mots sans lien.';
+  if (/^(motdepasse|password|passwort|azerty(uiop)?|qwertz(uiop)?|qwerty(uiop)?|monbudget|budget|bonjour|soleil|jetaime|doudou|loulou|chouchou|iloveyou|abcdef(gh)?)$/.test(c.toLowerCase().replace(/[^a-zà-ÿ]/g, ''))) return 'Ce mot est parmi les premiers essayés. Choisis plutôt quatre mots sans lien.';
   const d = [...c].slice(1).map((x, i) => x.charCodeAt(0) - c.charCodeAt(i));
   if (d.every(x => x === d[0]) || new Set(c).size < 3) return 'Ce code est trop facile à deviner. Évite les suites et les répétitions.';
   return '';
@@ -74,16 +76,33 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 let invite = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; const b = $i('inst'); if (b) b.hidden = false });
 
+/* Avertissement : version courte à la première ouverture, version complète dans les Réglages */
+const AVIS = [['Un outil personnel, pas un conseil.', 'Mon budget t’aide à suivre ton argent. Ce n’est ni une banque, ni un conseil financier, fiscal ou d’investissement.'],
+  ['Vérifie avant de décider.', 'Un calcul, un cours ou un taux peut être faux ou en retard. Le solde de ta banque fait foi.'],
+  ['Personne d’autre n’a la clé.', 'Tes données restent chiffrées sur cet appareil. Code oublié, appareil perdu ou app supprimée : sans sauvegarde et son code, tout est perdu.'],
+  ['N’y note aucun secret.', 'Pas de mot de passe, de numéro de carte ni d’identifiant bancaire.'],
+  ['Sans garantie.', 'L’app est gratuite et fournie telle quelle. Tu l’utilises sous ta responsabilité, dans les limites de la loi.']];
+const NOTES = [['Ce que l’app n’est pas', 'Ni une banque, ni un conseil financier, fiscal ou d’investissement. Elle ne fait aucun paiement. L’analyse, la tendance du franc et les dividendes estimés sont des repères, pas des recommandations. Un placement peut perdre de la valeur.'],
+  ['Des chiffres à vérifier', 'Les calculs dépendent de ce que tu saisis. Une erreur reste possible, et les cours et taux peuvent être faux, manquants ou en retard. Compare avec ta banque ou ton courtier avant de décider.'],
+  ['Tu peux perdre tes données', 'Elles sont seulement sur cet appareil. Code oublié, appareil perdu ou cassé, app supprimée, données du navigateur effacées : sans sauvegarde et son code, personne ne peut les récupérer. Fais une sauvegarde complète chaque mois et garde-la ailleurs.'],
+  ['Ce que le chiffrement ne protège pas', 'Un code court ou facile à deviner, un appareil prêté déverrouillé ou piraté, une personne qui regarde ton écran, et le fichier « Exporter pour analyse », lisible par tous. N’enregistre jamais de mot de passe, de numéro de carte ni d’identifiant bancaire.'],
+  ['Fichiers et mises à jour', 'Restaure seulement une sauvegarde que tu as créée toi-même. Ouvre l’app seulement depuis son adresse habituelle. La personne qui gère cette adresse peut mettre l’app à jour. Aucun expert indépendant n’a contrôlé sa sécurité.'],
+  ['Tes données personnelles', 'Tes montants et tes noms de comptes ne sont envoyés à personne. Les services de cours et l’hébergeur, GitHub, voient l’adresse internet de ton appareil. Les services de cours voient aussi les symboles demandés.'],
+  ['Sans garantie', 'L’app est un projet personnel et gratuit, fourni tel quel, sans garantie de fonctionnement ni d’assistance. Tu l’utilises sous ta responsabilité. Rien ici ne limite les droits que la loi te donne.']];
+const texteAvis = l => l.map(([t, x]) => `<p><b style="display:block">${t}</b>${x}</p>`).join('').replace(/ ([:?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+function ecranAvis() {
+  ecran(`<h1>Avant de commencer</h1>${texteAvis(AVIS)}<p class="soft">Tu retrouveras ce texte, plus complet, dans les Réglages.</p>${ERR}<button class="go" id="avok">J’ai compris, continuer</button>`, async () => { ecranCreation(); scrollTo(0, 0); $i('verrou').scrollTop = 0; return '' });
+}
 function ecranCreation() {
   ecran(`<h1>Mon budget</h1><p>${DEMO ? 'Aperçu avec des montants inventés. Choisis un code pour essayer, puis ferme et rouvre pour voir le verrouillage.' : 'Choisis ton code. Il chiffre tes données, qui restent uniquement sur cet appareil.'}</p>
 ${!DEMO && !installee ? `<div class="avis"><b>Installe d’abord l’app</b>${ios ? 'Dans Safari : bouton Partager, puis « Sur l’écran d’accueil ». Ouvre ensuite l’icône et crée ton code là-bas. Sinon, l’iPhone peut effacer tes données après quelques jours.' : 'Menu du navigateur, puis « Installer » ou « Ajouter à l’écran d’accueil ». Tes données sont ainsi mieux protégées contre un nettoyage automatique.'}<button type="button" id="inst" ${invite ? '' : 'hidden'}>Installer</button></div>` : ''}
-${champ('c1', 'Ton code, 6 caractères minimum', 'new-password')}${champ('c2', 'Le même code encore une fois', 'new-password')}${VOIR}
+${champ('c1', 'Ton code, 8 caractères minimum', 'new-password')}${champ('c2', 'Le même code encore une fois', 'new-password')}${VOIR}
 <p class="soft">Plusieurs mots, par exemple quatre mots sans lien entre eux, protègent bien mieux qu’un nombre.</p>
 <label class="coche"><input type="checkbox" id="ok" required>J’ai compris : si j’oublie ce code, personne ne peut récupérer mes données.</label>${ERR}<button class="go">Créer mon budget</button>`,
   async () => {
     const c = $i('c1').value, f = codeFaible(c);
     if (f) return f; if (c !== $i('c2').value) return 'Les deux codes sont différents.';
-    C = await nouvelleCle(c); D = adapter18(structuredClone(DEMO ? self.exemple() : DEPART));
+    C = await nouvelleCle(c); D = adapter18(structuredClone(DEMO ? self.exemple() : DEPART)); D['config/main'].avis = jourLocal();
     await ecrire(); if (aEcrire) return 'Cet appareil refuse l’enregistrement. Quitte la navigation privée, puis réessaie.';
     navigator.storage?.persist?.().catch(() => {}); lancer();
   });
@@ -95,13 +114,13 @@ function ecranOuverture(x) {
     const att = +memo.lire('attente') - Date.now(); if (att > 0) return `Trop d’essais. Réessaie dans ${Math.ceil(att / 1000)} secondes.`;
     const cle = await deriver($i('c1').value, x.sel, x.iter); let d;
     try { d = await dechiffrer(cle, x) } catch { const n = +memo.lire('essais') + 1; memo.poser('essais', n); if (n >= 5) memo.poser('attente', Date.now() + 3e4); $i('c1').select(); return 'Ce code ne convient pas.' }
-    memo.poser('essais'); memo.poser('attente'); C = { sel: x.sel, iter: x.iter, cle }; D = adapter18(d); lancer();
+    memo.poser('essais'); memo.poser('attente'); C = { sel: x.sel, iter: x.iter, cle }; D = adapter18(d); codeCourt = !!codeFaible($i('c1').value); lancer();
   });
   $i('c1').focus(); $i('oubli').onclick = () => ecranOubli(x);
 }
 function ecranOubli(x) {
   ecran(`<h1>Code oublié</h1><p>Le code n’est enregistré nulle part, donc personne ne peut le retrouver ni ouvrir tes données sans lui.</p><p>Regarde d’abord dans le gestionnaire de mots de passe de ton téléphone. Sinon, tu peux repartir de zéro, puis restaurer une sauvegarde si tu connais son code.</p><label>Pour tout effacer, écris EFFACER<input id="eff" autocomplete="off" autocapitalize="characters"></label>${ERR}<button class="go">Effacer et repartir de zéro</button><button type="button" id="ret">Retour</button>`,
-  async () => { if ($i('eff').value.trim() !== 'EFFACER') return 'Écris EFFACER en majuscules pour confirmer.'; await transaction('readwrite', s => s.clear()); memo.poser('essais'); memo.poser('attente'); ecranCreation() });
+  async () => { if ($i('eff').value.trim() !== 'EFFACER') return 'Écris EFFACER en majuscules pour confirmer.'; await transaction('readwrite', s => s.clear()); memo.poser('essais'); memo.poser('attente'); ecranAvis() });
   $i('ret').onclick = () => ecranOuverture(x);
 }
 
@@ -143,9 +162,54 @@ function verifier(x) {
   if (!S || !Object.keys(x).some(k => k.startsWith('comptes/')) || !Object.entries(x).every(([k, v]) => COLS.test(k) && v && typeof v === 'object')) return 'Ce fichier n’est pas une sauvegarde de Mon budget. Rien n’a changé.';
   return (S.v || 1) > 18 ? 'Cette sauvegarde vient d’une version plus récente de l’app. Rien n’a changé.' : '';
 }
+/* Contrôle de chaque champ avant d'accepter un fichier : un montant est un nombre, une date est une date.
+   Rend '' si tout va bien, sinon l'endroit du problème. Les nombres écrits en texte sont convertis. */
+const NOMBRES = new Set('balance at order amount rate qty price fees div net unit day freq payday marge but verrou v disc titresTot cryptoTot sauveAt majAt majEssai majReste n m emp t r moy min max'.split(' '));
+const DATES = new Set('date due next fin ex on priceAt rateDate debut fait divDepuis avis'.split(' ')), LIBRES = new Set('name label note sym cat cleTD plus non majKo'.split(' '));
+const OBLIGES = { comptes: ['name', 'cur'], operations: ['date', 'amount', 'cur'], mensuels: ['next', 'amount', 'cur', 'label'], titres: ['name'], ordres: ['titre', 'date', 'qty', 'price'], prevus: ['name', 'date', 'qty', 'price'], factures: ['label', 'due', 'amount', 'cur'], provisions: ['label', 'amount', 'cur'], pmvts: ['env', 'amount'], dividendes: ['titre', 'etat'], releves: ['t', 'r', 'c'] };
+const bonneDate = v => /^\d{4}-\d\d(-\d\d)?$/.test(v) && !isNaN(Date.parse(v)), PIEGE = /^(__proto__|constructor|prototype)$/;
+function controler(D) {
+  const voir = (o, ou, prof) => {
+    if (prof > 6) return ou;
+    for (const k of Object.keys(o)) {
+      const v = o[k], ici = ou + ', ' + k; if (PIEGE.test(k)) return ici;
+      if (v == null || typeof v === 'boolean') continue;
+      if (typeof v === 'object') { const e = voir(v, ici, prof + 1); if (e) return e; continue }
+      if (NOMBRES.has(k)) { if (v === '') o[k] = null; else if (!isFinite(v)) return ici; else o[k] = +v; continue }
+      if (typeof v !== 'string') continue;
+      if (v.length > 5000) return ici;
+      if (DATES.has(k)) { if (v && !bonneDate(v)) return ici; continue }
+      if (k === 'cur' && v !== 'EUR' && v !== 'CHF') return ici;
+      if (!LIBRES.has(k) && !Array.isArray(o) && (/[<>"]/.test(v) || PIEGE.test(v))) return ici;
+    }
+    return '';
+  };
+  const objet = x => x && typeof x === 'object' && !Array.isArray(x), nombres = o => Object.values(o).every(x => typeof x === 'number' && isFinite(x));
+  for (const [p, o] of Object.entries(D)) {
+    const [col, id] = p.split('/'); if (PIEGE.test(id) || !objet(o)) return p;
+    const e = voir(o, p, 0); if (e) return e;
+    for (const k of OBLIGES[col] || []) if (o[k] == null || o[k] === '') return p + ', ' + k;
+    for (const k of ['name', 'label', 'note', 'titre', 'env', 'acc', 'from', 'to', 'sym', 'cat', 'date', 'due', 'next', 'fin', 'ex']) if (o[k] != null && typeof o[k] !== 'string') return p + ', ' + k;
+    for (const k of ['date', 'due', 'next', 'fin', 'ex']) if (o[k] && o[k].length !== 10) return p + ', ' + k;
+    if (col === 'mensuels' && o.cr && (!objet(o.cr) || !o.fin || !(o.cr.n >= 0))) return p + ', cr';
+    if (col === 'mensuels' && o.last && (!objet(o.last) || !o.last.due)) return p + ', last';
+    if (col === 'factures' && o.paye && (!objet(o.paye) || !o.paye.on)) return p + ', paye';
+    if (col === 'dividendes' && (o.etat === 'recu' ? !o.date || !isFinite(o.net ?? NaN) : !o.ex)) return p;
+    if (col === 'releves' && (!bonneDate(id) || !objet(o.c) || !Object.values(o.c).every(x => Array.isArray(x) && isFinite(x[0]) && typeof x[0] === 'number' && (x[1] === 'EUR' || x[1] === 'CHF')))) return p;
+  }
+  const S = D['config/main'];
+  if (S.cats != null && !(Array.isArray(S.cats) && S.cats.every(c => objet(c) && typeof c.id === 'string' && /^[\w.-]+$/.test(c.id) && typeof c.name === 'string'))) return 'catégories';
+  if (S.tendance && !(objet(S.tendance) && Array.isArray(S.tendance.hist) && nombres(S.tendance.hist) && typeof S.tendance.moy === 'number' && typeof S.tendance.min === 'number' && typeof S.tendance.max === 'number' && S.tendance.debut)) delete S.tendance; // redemandée au prochain cours
+  if (S.fx && !(objet(S.fx) && nombres(S.fx))) delete S.fx;
+  if (S.majKo && !Array.isArray(S.majKo)) delete S.majKo;
+  if (S.rate != null && !(S.rate > 0)) return 'taux';
+  for (const f of Object.values(S.feries || {})) if (!objet(f) || ['non', 'plus'].some(k => f[k] != null && !(Array.isArray(f[k]) && f[k].every(x => typeof x === 'string')))) return 'jours fériés';
+  return '';
+}
 async function lireSauvegarde(f) {
+  if (f.size > 3e7) return dire('Ce fichier est trop gros pour être une sauvegarde de Mon budget. Rien n’a changé.');
   let r = null; try { r = JSON.parse(await f.text()) } catch {}
-  const finir = data => { const m = verifier(data); if (m) return dire(m); window.__restaure({ date: r.date || 'date inconnue', data: adapter18(data) }) };
+  const finir = data => { const m = verifier(data); if (m) return dire(m); const e = controler(data); if (e) return dire('Ce fichier est abîmé ou a été modifié. Rien n’a changé. Détail : ' + e.slice(0, 80)); if (D['config/main'].avis) data['config/main'].avis = D['config/main'].avis; else delete data['config/main'].avis; window.__restaure({ date: r.date || 'date inconnue', data: adapter18(data) }) };
   if (!r || r.app !== 'Mon budget') return dire('Ce fichier n’est pas une sauvegarde de Mon budget. Rien n’a changé.');
   if (r.data) return finir(r.data); // sauvegarde de la version iPhone
   const x = r.coffre; if (!x || !x.data || !x.sel || !(x.iter > 0 && x.iter <= 5e6)) return dire('Ce fichier est abîmé. Rien n’a changé.');
@@ -223,15 +287,16 @@ function lancer() {
   $i('verrou').hidden = true; $i('vf').innerHTML = ''; touche = Date.now();
   const p = demandee(location.href) || (D['config/main'].ouvre === 'achat' && !D['config/main'].guide ? 'achat' : null);
   if (!DEMO && location.search) history.replaceState(null, '', location.pathname);
-  stock(D); application(); if (p) aller(p);
+  stock(D); application(); if (p) aller(p); else if (!D['config/main'].avis) window.__avis(codeCourt);
   if (aActualiser()) { window.__encours = true; actualiser() }
 }
 self.launchQueue?.setConsumer(l => { if (D && l.targetURL) { const p = demandee(l.targetURL); if (p) aller(p) } });
 
 async function debut() {
+  if (!DEMO && window.top !== window.self) { ecran(`<h1>Mon budget</h1><p>Pour ta sécurité, l’app ne s’ouvre pas à l’intérieur d’un autre site. Ouvre-la depuis son adresse habituelle.</p>${ERR}<button class="go" hidden></button>`, async () => ''); return }
   if (!self.crypto?.subtle || !self.indexedDB) { ecran(`<h1>Mon budget</h1><p>Ce navigateur ne sait pas chiffrer les données ici. Ouvre l’app par son adresse https, avec un navigateur à jour.</p>${ERR}<button class="go" hidden></button>`, async () => ''); return }
   if (!DEMO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  try { await reserver(); const x = await lireCoffre(); x ? ecranOuverture(x) : ecranCreation() }
+  try { await reserver(); const x = await lireCoffre(); x ? ecranOuverture(x) : ecranAvis() }
   catch (e) { ecran(`<h1>Mon budget</h1><p>Cet appareil refuse l’accès au stockage. Quitte la navigation privée, puis rouvre l’app.</p>${ERR}<button class="go">Réessayer</button>`, async () => location.reload()) }
 }
 
@@ -263,7 +328,7 @@ const FINI='2999-12-31',saut=(r,d,n=1)=>{const x=dt(d);return onDay(x.getFullYea
 const nbC=r=>{let n=0,d=r.next;while(d<=r.fin&&n<1200){n++;d=saut(r,d)}return n};
 const FREQ={1:'Tous les mois',2:'Tous les 2 mois',3:'Tous les 3 mois',6:'Tous les 6 mois',12:'Tous les ans'},an=d=>d.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'};
 const num=s=>{const t=String(s).replace(/[\s'’]/g,'').replace(',','.');return t===''||!isFinite(t)?null:Math.round(+t*100)/100};
-const fmt=(v,c,dec=2)=>v.toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec})+'\u00a0'+(c==='EUR'?'€':'CHF');
+const fmt=(v,c,dec=2)=>(+v||0).toLocaleString('fr-FR',{minimumFractionDigits:dec,maximumFractionDigits:dec})+'\u00a0'+(c==='EUR'?'€':'CHF');
 let db,S={},A=[],O=[],R=[],T=[],X=[],P=[],FA=[],PV=[],PL=[],DV=[],got={},cat='Courses',month=today().slice(0,7),undo,tt;
 const marge=()=>conv(S.marge||0,'CHF','EUR'),tauxE=()=>(1/rate()).toLocaleString('fr-FR',{maximumFractionDigits:4});
 const rate=()=>S.rate||1,conv=(v,f,t,r=rate())=>f===t?v:f==='CHF'?v*r:v/r;
@@ -420,7 +485,7 @@ function render(){
   const te=tendance(),tb=$('tend');tb.hidden=!te;if(te){tb.style.color=te.col;tb.setAttribute('aria-label','Tendance du franc : '+te.titre);tb.innerHTML=`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${te.n>0?-45:te.n<0?45:0}deg)"><path d="M4 12h15M13 6l6 6-6 6"/></svg>`}
   const sel=$('q-acc'),was=sel.value||S.lastAcc,opts=accOpts();if(sel.dataset.k!==opts){sel.innerHTML=opts;sel.dataset.k=opts;if(acc(was))sel.value=was}
   const ligneC=({a,v})=>`<button class="item" data-act="acc" data-id="${esc(a.id)}"><span><b>${esc(a.name)}</b><span class="soft">${a.note?esc(a.note)+'<br>':''}${a.at?'Solde saisi le '+fdate(iso(new Date(a.at))):'Pas encore rempli'}${estC(a)?`<br>dont ${fmt(bal(a),a.cur)} en espèces`:''}</span></span><span class="num">${fmt(conv(v,'EUR',a.cur),a.cur)}</span></button>`;
-  $('accs').innerHTML=Object.keys(names).map(k=>{const g=vals.filter(x=>grp(x.a)===k).sort((x,y)=>y.v-x.v),c='c-'+by+'-'+k,f=!!S.plis?.[c];return g.length?`<h3 style="margin:14px 0 0;font-size:16px"><button class="item pli" data-act="pli" data-v="${c}" aria-expanded="${!f}"><span>${esc(names[k])} (${g.length})</span><span class="num">${sous(g,'<br>')}</span></button></h3>`+(f?'':g.map(ligneC).join('')):''}).join('');
+  $('accs').innerHTML=Object.keys(names).map(k=>{const g=vals.filter(x=>grp(x.a)===k).sort((x,y)=>y.v-x.v),c='c-'+by+'-'+k,f=!!S.plis?.[c];return g.length?`<h3 style="margin:14px 0 0;font-size:16px"><button class="item pli" data-act="pli" data-v="${esc(c)}" aria-expanded="${!f}"><span>${esc(names[k])} (${g.length})</span><span class="num">${sous(g,'<br>')}</span></button></h3>`+(f?'':g.map(ligneC).join('')):''}).join('');
   const du=O.filter(o=>o.type==='achat'&&o.date===today()).sort((x,y)=>y.at-x.at);$('j-tot').textContent=du.length?ap(du.some(o=>o.cur!==show()),M(du.reduce((t,o)=>t+conv(o.amount,o.cur,'EUR',o.rate),0))):'';$('j-ops').innerHTML=du.map(ligneO).join('')||'<p class="soft" style="margin-top:8px">Aucun achat noté aujourd’hui.</p>';
   renderOps();renderB();verifBut();renderPay();photo();renderBilan();
   const fin=finMois(),tri=(x,y)=>reel(x)<reel(y)?-1:reel(x)>reel(y)?1:0,RG=R.filter(r=>!r.cr),aP=RG.filter(r=>tot2(r)<=fin).sort(tri),reg=RG.filter(r=>tot2(r)>fin&&regleCeMois(r)).sort(tri),tard=RG.filter(r=>tot2(r)>fin&&!regleCeMois(r)).sort(tri);
@@ -433,7 +498,7 @@ function render(){
     `<h3 class="ms">À payer ce mois (${aP.length})</h3>`+(aP.length?`<p class="soft">${[som&&'Charges : '+som,nv&&plur(nv,'virement entre tes comptes','virements entre tes comptes')].filter(Boolean).join('. ')}</p>`+aP.map(r=>boite(r,`Prévu le ${quand(r)}${reel(r)<today()?', en retard ou à confirmer':''}`,0,`<button data-act="done" data-id="${esc(r.id)}">${!r.from?'Reçu':r.to?'Viré':'Payé'}</button><button data-act="skip" data-id="${esc(r.id)}">Déjà dans mon solde</button>`)).join(''):'<p style="margin-top:6px">Tout est réglé pour ce mois.</p>')
     +(reg.length?`<h3 class="ms">Réglé ce mois (${reg.length})</h3>`+reg.map(r=>boite(r,proch(r),1,`<button data-act="annul" data-id="${esc(r.id)}">Annuler</button>`)).join(''):'')
     +(tard.length?`<h3 class="ms">Plus tard (${tard.length})</h3>`+tard.map(r=>boite(r,proch(r),0,'')).join(''):'');
-  $('sets').innerHTML=`<div class="item"><span><b>Devise des totaux</b><span class="soft">Chaque compte garde sa vraie devise. ≈ : total converti, à 1 € = ${tauxE()} CHF</span></span><div class="seg" id="cur" role="group" aria-label="Devise des totaux" style="flex:none">${['CHF','EUR'].map(c=>`<button data-act="cur" data-v="${c}" aria-pressed="${c===show()}">${c==='EUR'?'€':c}</button>`).join('')}</div></div><button class="item" data-act="choix"><span><b>Comptes comptés</b><span class="soft">Dans le budget par jour : ${esc(A.filter(enDep).map(a=>a.name).join(', ')||'aucun')}</span></span><span class="num">Choisir</span></button><button class="item" data-act="set"><span><b>Jour de paie</b></span><span class="num">${S.payday?'le '+S.payday:'Fin du mois'}</span></button><button class="item" data-act="set"><span><b>Marge à garder</b><span class="soft">Jamais comptée dans le budget du jour</span></span><span class="num">${fmt(S.marge||0,'CHF')}</span></button><button class="item" data-act="set"><span><b>Taux de l’euro</b><span class="soft">${S.auto!==false?'Automatique':'Saisi à la main'}${S.rateDate?', du '+fdate(S.rateDate):''}</span></span><span class="num">1 € = ${tauxE()} CHF</span></button><button class="item" data-act="set"><span><b>Actualisation automatique</b><span class="soft">Taux et cours, chaque jour</span></span><span class="num">${S.auto!==false?'Oui':'Non'}</span></button>${['CH','FR'].map(p=>{const n=prochFerie(p);return`<button class="item" data-act="feries" data-v="${p}"><span><b>Jours fériés ${p==='CH'?'Suisse':'France'}</b><span class="soft">${n?'Prochain : '+esc(n[0])+', '+fdate(n[1]):'Aucun'}</span></span><span class="num">Modifier</span></button>`}).join('')}<button class="item" data-act="cle"><span><b>Cours des actions</b><span class="soft">${S.cleKo?'<b style="color:var(--ko)">Clé refusée, à vérifier</b>':S.cleTD?'Automatiques pour les actions américaines, les autres à la main':'Saisis à la main. Automatiques en option pour les actions américaines'}</span></span><span class="num">${S.cleTD?'Modifier':'Activer'}</span></button><button class="item" data-act="ouvre"><span><b>Page d’ouverture</b><span class="soft">Ce que l’app montre après le code</span></span><span class="num">${S.ouvre==='achat'?'Noter un achat':'Budget du jour'}</span></button><button class="item" data-act="verrou"><span><b>Verrouillage automatique</b><span class="soft">Redemande le code quand l’app n’est plus utilisée</span></span><span class="num">Après ${S.verrou??5} min</span></button><button class="item" data-act="code"><span><b>Changer le code</b><span class="soft">Les anciennes sauvegardes gardent leur ancien code</span></span><span class="num">Modifier</span></button><button class="item" data-act="ferme"><span><b>Verrouiller maintenant</b></span><span class="num">Fermer</span></button><div class="item"><span><b>Page Bourse</b><span class="soft">${S.bourse?'Affichée dans la barre du bas':'Masquée de la barre du bas, toujours utilisable'}</span></span><span class="row" style="gap:6px;flex:none;flex-wrap:nowrap"><button data-act="obourse">Ouvrir</button><button data-act="mbourse">${S.bourse?'Masquer':'Afficher'}</button></span></div><button class="item" data-act="exporter"><span><b>Exporter pour analyse</b><span class="soft">Un fichier texte lisible, non chiffré : garde-le pour toi</span></span><span class="num">Ouvrir</span></button><button class="item" data-act="sauver"><span><b>Sauvegarde complète</b><span class="soft">Fichier chiffré avec ton code. ${S.sauveAt?'Dernière le '+fdate(iso(new Date(S.sauveAt))):'Aucune pour l’instant'}</span></span><span class="num">Créer</span></button><button class="item" data-act="restaurer"><span><b>Restaurer une sauvegarde</b><span class="soft">Remplace les données actuelles, après deux confirmations</span></span><span class="num">Choisir</span></button><p class="soft" style="margin-top:20px;text-align:center"><a href="notice.html" target="_blank" rel="noopener" style="color:inherit">Lire la notice</a><br><br>Mon budget · version web 2 · 30.12.2026</p>`;
+  $('sets').innerHTML=`<div class="item"><span><b>Devise des totaux</b><span class="soft">Chaque compte garde sa vraie devise. ≈ : total converti, à 1 € = ${tauxE()} CHF</span></span><div class="seg" id="cur" role="group" aria-label="Devise des totaux" style="flex:none">${['CHF','EUR'].map(c=>`<button data-act="cur" data-v="${c}" aria-pressed="${c===show()}">${c==='EUR'?'€':c}</button>`).join('')}</div></div><button class="item" data-act="choix"><span><b>Comptes comptés</b><span class="soft">Dans le budget par jour : ${esc(A.filter(enDep).map(a=>a.name).join(', ')||'aucun')}</span></span><span class="num">Choisir</span></button><button class="item" data-act="set"><span><b>Jour de paie</b></span><span class="num">${S.payday?'le '+esc(S.payday):'Fin du mois'}</span></button><button class="item" data-act="set"><span><b>Marge à garder</b><span class="soft">Jamais comptée dans le budget du jour</span></span><span class="num">${fmt(S.marge||0,'CHF')}</span></button><button class="item" data-act="set"><span><b>Taux de l’euro</b><span class="soft">${S.auto!==false?'Automatique':'Saisi à la main'}${S.rateDate?', du '+fdate(S.rateDate):''}</span></span><span class="num">1 € = ${tauxE()} CHF</span></button><button class="item" data-act="set"><span><b>Actualisation automatique</b><span class="soft">Taux et cours, chaque jour</span></span><span class="num">${S.auto!==false?'Oui':'Non'}</span></button>${['CH','FR'].map(p=>{const n=prochFerie(p);return`<button class="item" data-act="feries" data-v="${p}"><span><b>Jours fériés ${p==='CH'?'Suisse':'France'}</b><span class="soft">${n?'Prochain : '+esc(n[0])+', '+fdate(n[1]):'Aucun'}</span></span><span class="num">Modifier</span></button>`}).join('')}<button class="item" data-act="cle"><span><b>Cours des actions</b><span class="soft">${S.cleKo?'<b style="color:var(--ko)">Clé refusée, à vérifier</b>':S.cleTD?'Automatiques pour les actions américaines, les autres à la main':'Saisis à la main. Automatiques en option pour les actions américaines'}</span></span><span class="num">${S.cleTD?'Modifier':'Activer'}</span></button><button class="item" data-act="ouvre"><span><b>Page d’ouverture</b><span class="soft">Ce que l’app montre après le code</span></span><span class="num">${S.ouvre==='achat'?'Noter un achat':'Budget du jour'}</span></button><button class="item" data-act="verrou"><span><b>Verrouillage automatique</b><span class="soft">Redemande le code quand l’app n’est plus utilisée</span></span><span class="num">Après ${esc(S.verrou??5)} min</span></button><button class="item" data-act="code"><span><b>Changer le code</b><span class="soft">Les anciennes sauvegardes gardent leur ancien code</span></span><span class="num">Modifier</span></button><button class="item" data-act="ferme"><span><b>Verrouiller maintenant</b></span><span class="num">Fermer</span></button><div class="item"><span><b>Page Bourse</b><span class="soft">${S.bourse?'Affichée dans la barre du bas':'Masquée de la barre du bas, toujours utilisable'}</span></span><span class="row" style="gap:6px;flex:none;flex-wrap:nowrap"><button data-act="obourse">Ouvrir</button><button data-act="mbourse">${S.bourse?'Masquer':'Afficher'}</button></span></div><button class="item" data-act="exporter"><span><b>Exporter pour analyse</b><span class="soft">Un fichier texte lisible, non chiffré : garde-le pour toi</span></span><span class="num">Ouvrir</span></button><button class="item" data-act="sauver"><span><b>Sauvegarde complète</b><span class="soft">Fichier chiffré avec ton code. ${S.sauveAt?'Dernière le '+fdate(iso(new Date(S.sauveAt))):'Aucune pour l’instant'}</span></span><span class="num">Créer</span></button><button class="item" data-act="restaurer"><span><b>Restaurer une sauvegarde</b><span class="soft">Remplace les données actuelles, après deux confirmations</span></span><span class="num">Choisir</span></button><div style="margin-top:28px"><h2>À savoir</h2><p style="margin-top:8px">Mon budget est un outil personnel, sans garantie ni conseil financier. Vérifie les montants avec ta banque avant de décider. Tes données sont seulement sur cet appareil : sans sauvegarde et son code, elles ne se récupèrent pas.</p><button data-act="risques" style="margin-top:12px">Lire les risques et limites</button></div><p class="soft" style="margin-top:24px;text-align:center"><a href="notice.html" target="_blank" rel="noopener" style="color:inherit">Lire la notice</a><br><br>Mon budget · version web 3 · 31.12.2026</p>`;
 }
 /* Bilan : un relevé par jour, gardé dans les données de l'app */
 let RL=[],der='',per='91',bk='tot',bd={};
@@ -512,7 +577,7 @@ function courbe(P,c){
   $('bl-g').innerHTML=`<p class="soft" id="bl-r" style="min-height:21px;margin-top:12px">Glisse le doigt sur la courbe pour lire un jour.</p><svg id="bl-c" class="courbe" viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Courbe du ${fdate(P[0].d)} au ${fdate(f.d)}, de ${fmt(P[0].v,c,0)} à ${fmt(f.v,c,0)}">${G.map(v=>`<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--soft)" stroke-opacity=".3"/><text x="0" y="${Y(v)-4}">${fmt(v,c,dc)}</text>`).join('')}<text x="0" y="${H-5}">${fdate(P[0].d,o)}</text><text x="${W}" y="${H-5}" text-anchor="end">${fdate(f.d,o)}</text><polyline fill="none" stroke="var(--mag)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${P.map(p=>X(p.d).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}"/><line id="bl-x" y1="${hp-8}" y2="${H-bp}" stroke="var(--ink)" visibility="hidden"/><circle id="bl-o" r="5" cx="${X(f.d)}" cy="${Y(f.v)}" fill="var(--mag)" stroke="var(--sea)" stroke-width="2"/></svg>`;
   const g=$('bl-c'),lire=e=>{const q=(e.clientX-g.getBoundingClientRect().left)/g.clientWidth*W,p=P.reduce((m,p)=>Math.abs(X(p.d)-q)<Math.abs(X(m.d)-q)?p:m);$('bl-o').setAttribute('cx',X(p.d));$('bl-o').setAttribute('cy',Y(p.v));const x=$('bl-x');x.setAttribute('x1',X(p.d));x.setAttribute('x2',X(p.d));x.setAttribute('visibility','visible');$('bl-r').innerHTML=`${fdate(p.d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} : <b style="color:var(--ink)">${ap(p.x,fmt(p.v,c))}</b>`};
   g.addEventListener('pointerdown',lire);g.addEventListener('pointermove',lire)}
-const E=(v,d)=>fmt(v,'EUR',d),qt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:8}),EP=v=>v&&Math.abs(v)<1?v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumSignificantDigits:4})+'\u00a0€':E(v),cr=()=>cl==='crypto',titre=i=>T.find(t=>t.id===i);
+const E=(v,d)=>fmt(v,'EUR',d),qt=v=>(+v||0).toLocaleString('fr-FR',{maximumFractionDigits:8}),EP=v=>v&&Math.abs(v)<1?(+v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumSignificantDigits:4})+'\u00a0€':E(v),cr=()=>cl==='crypto',titre=i=>T.find(t=>t.id===i);
 window.__fini=p=>{if(!T.length)return;const n=Object.keys(p.titres).length;if(p.rate||(!n&&!p.config.rate))toast('Actualisation impossible pour l’instant. Les anciens cours sont gardés.');else toast(n?`${n} cours actualisé${n>1?'s':''}${p.config.rate?', taux CHF à jour':''}`:'Taux CHF à jour')};
 const PAL=[5,10,15,25,40,60,80,100,150,200],palier=d=>PAL.find(p=>p>d+.005)||Math.ceil((d+1)/50)*50;
 let glisse=false,enBut=false;
@@ -530,7 +595,7 @@ function renderB(){
   const p=pf(),c=courtier(),cash=c?conv(bal(c),c.cur,'EUR'):0,gain=p.lignes.reduce((s,l)=>s+l.val-l.cost,0),but=S.but||100,dm=p.div/12;
   $('b-tot').textContent=E(p.total,0);
   $('b-note').textContent=`${p.lignes.length} ligne${p.lignes.length>1?'s':''} détaillée${p.lignes.length>1?'s':''}`+(p.lignes.length?`, ${gain<0?'moins-value':'plus-value'} de ${E(Math.abs(gain))}`:'')+`. Espèces : ${E(cash)}.`+(p.reste?` Dont ${E(p.reste,0)} pas encore détaillés.`:'');
-  $('b-div').innerHTML=cr()?'':`<div class="prog"><i style="width:${Math.min(100,dm/but*100)}%"></i></div><p><b>${E(dm)}</b> de dividendes bruts estimés par mois, objectif ${E(but,0)}${dm<but?`, encore ${E(but-dm)}`:''}</p><p>Reçu en net : <b>${E(recuMoy())}</b> par mois en moyenne</p>`;
+  $('b-div').innerHTML=cr()?'<p class="soft"><a href="https://www.coingecko.com" target="_blank" rel="noopener noreferrer" style="color:inherit">Powered by CoinGecko</a></p>':`<div class="prog"><i style="width:${Math.min(100,dm/but*100)}%"></i></div><p><b>${E(dm)}</b> de dividendes bruts estimés par mois, objectif ${E(but,0)}${dm<but?`, encore ${E(but-dm)}`:''}</p><p>Reçu en net : <b>${E(recuMoy())}</b> par mois en moyenne</p>`;
   $('b-but').hidden=cr();if(!glisse){$('b-rng').max=Math.max(200,but);$('b-rng').value=but;$('b-butv').textContent=E(but,0)}
   $('b-tri').value=S.tri||'val';
   const ko=(S.majKo||[]).filter(n=>TC().some(t=>t.name===n));$('b-auto').disabled=!!window.__encours;$('b-auto').textContent=window.__encours?'Actualisation…':'Actualiser les cours';
@@ -577,7 +642,7 @@ function divForm(d){const nv=!d,f=[...(nv?[['name','Action ou ETF','tit']]:[]),[
 function texteExport(mois){
   const n2=v=>v==null?'':v.toLocaleString('fr-CH',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false}).replace(',','.'),c1=x=>String(x??'').replace(/[;\n\r\t]+/g,' ').trim(),T0=[],w=(...l)=>T0.push(l.map(c1).join(' ; ')),h=t=>T0.push('','## '+t),td=today(),
     db0=mois?(()=>{let[y,a]=td.split('-').map(Number);a-=mois-1;while(a<1){a+=12;y--}return y+'-'+pad(a)+'-01'})():'',dans=d=>d>=db0,sh=show(),E2=v=>conv(v,'EUR',sh),b=budget(),g=eng(b?b.pay:undefined),comptes=[...A];
-  T0.push('# Mon budget, export du '+td,'Version web 2. Période : '+(db0?db0+' au '+td:'toutes les données')+'. Totaux en '+sh+', 1 EUR = '+(1/rate()).toFixed(4)+' CHF (taux du '+(S.rateDate||'?')+'). Colonnes séparées par « ; ».');
+  T0.push('# Mon budget, export du '+td,'Version web 3. Période : '+(db0?db0+' au '+td:'toutes les données')+'. Totaux en '+sh+', 1 EUR = '+(1/rate()).toFixed(4)+' CHF (taux du '+(S.rateDate||'?')+'). Colonnes séparées par « ; ».');
   h('Situation');w('Total des comptes',n2(E2(A.reduce((t,a)=>t+eur(a),0))),sh);
   if(b){w('Budget par jour',n2(E2(Math.max(0,b.left))),sh);w('Jours restants',b.days);w('Sur les comptes comptés',n2(E2(b.have)),sh);w('Encore à payer ou à virer',n2(E2(b.due)),sh);w('Factures réservées',n2(E2(b.fac)),sh);w('Provisions réservées',n2(E2(b.pro)),sh);w('Reste après réserves et marge',n2(E2(b.rest)),sh)}
   w('Marge gardée',n2(S.marge||0),'CHF');w('Jour de paie',S.payday||'non réglé, calcul jusqu’à la fin du mois');
@@ -602,7 +667,7 @@ function texteExport(mois){
 function confRest(r){const n=(o,p)=>Object.keys(o).filter(k=>k.startsWith(p+'/')).length,re=o=>`${plur(n(o,'comptes'),'compte','comptes')}, ${plur(n(o,'operations'),'mouvement','mouvements')}, ${plur(n(o,'ordres'),'ordre de bourse','ordres de bourse')}`,av=window.__tout();
   const ecran=(t,x,a,b)=>{$('df').innerHTML=`<h2 id="dt">${t}</h2><p>${x}</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button type="button" id="cg">${a[0]}</button><button type="button" id="cd">${b[0]}</button></div>`;$('cg').onclick=a[1];$('cd').onclick=b[1];$('df').onsubmit=e=>e.preventDefault()},non=()=>$('dlg').close();
   if($('dlg').open)$('dlg').close();
-  ecran('Restaurer cette sauvegarde ?',`<b>Sauvegarde du ${esc(r.date)} :</b> ${re(r.data)}.<br><br><b>Données actuelles :</b> ${re(av)}. Elles seront remplacées.`,['Garder mes données',non],['Continuer',()=>ecran('Dernière confirmation','Toutes les données actuelles vont être remplacées par la sauvegarde.',['Remplacer',()=>{window.__remplace(r.data);non();toast('Sauvegarde restaurée',()=>{window.__remplace(av);toast('Données d’avant remises')})}],['Garder mes données',non])]);$('dlg').showModal()}
+  ecran('Restaurer cette sauvegarde ?',`<b>Sauvegarde du ${esc(r.date)} :</b> ${re(r.data)}.<br><br><b>Données actuelles :</b> ${re(av)}. Elles seront remplacées.`,['Garder mes données',non],['Continuer',()=>ecran('Dernière confirmation','Toutes les données actuelles vont être remplacées par la sauvegarde.',['Remplacer',()=>{try{window.__remplace(r.data)}catch{window.__remplace(av);non();return toast('Ce fichier ne peut pas être affiché. Tes données d’avant sont gardées.')}non();toast('Sauvegarde restaurée',()=>{window.__remplace(av);toast('Données d’avant remises')})}],['Garder mes données',non])]);$('dlg').showModal()}
 const cle=n=>n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'t'+Date.now();
 const majTitre=(n,p,date,div)=>{const id=TC().find(t=>t.name.toLowerCase()===n.toLowerCase())?.id||(cr()?'cr-':'')+cle(n),t=titre(id)||{name:n},neuf=!t.price||!t.priceAt||date>=t.priceAt;
   return db.doc('titres/'+id).set({...strip(t),name:t.name,price:neuf?p:t.price,man:neuf?true:t.man,priceAt:neuf?date:t.priceAt,div:div??t.div??0,classe:cl,divAuto:div==null&&!!t.divAuto}).then(()=>id)};
@@ -705,7 +770,10 @@ function suppr(a){
   ecran(`Supprimer ${esc(a.name)} ?`,`Son solde de ${fmt(conv(eur(a),'EUR',a.cur),a.cur)} sortira de ton total.${li.length?` ${li.join(' et ')} y ${nO+nR>1?'sont liés':'est lié'}.`:''}${nL?` Tes ${nL} lignes de ${c==='crypto'?'cryptos':'placements'} ne seront plus comptées dans le total.`:''}`,['Garder',non],['Continuer',()=>
     ecran('Dernière confirmation',`Veux-tu vraiment supprimer ${esc(a.name)} ?`,['Supprimer le compte',async()=>{if(await remove('comptes',a,'Compte supprimé')())non()}],['Garder',non])])}
 const remove=(col,o,m)=>()=>run(()=>db.doc(col+'/'+o.id).delete(),m,()=>run(()=>db.doc(col+'/'+o.id).set(strip(o)),'Rétabli'));
+window.__avis=court=>{$('df').innerHTML=`<h2 id="dt">À lire une fois</h2>${texteAvis(AVIS)}${court?'<p><b style="display:block;color:var(--ko)">Ton code est facile à deviner.</b>Il marche toujours, mais change-le dans les Réglages : quatre mots sans lien protègent bien mieux. Fais ensuite une nouvelle sauvegarde.</p>':''}<p class="soft">Tes données n’ont pas changé. Tu retrouveras ce texte, plus complet, dans les Réglages.</p><button class="go">J’ai compris</button>`;
+  $('df').onsubmit=async e=>{e.preventDefault();$('dlg').close();await saveSet({avis:today()})};$('dlg').showModal();$('dlg').scrollTop=0};
 const act={
+  risques(){$('df').innerHTML=`<h2 id="dt">Risques et limites</h2>${texteAvis(NOTES)}<button class="go">Fermer</button>`;$('df').onsubmit=e=>{e.preventDefault();$('dlg').close()};$('dlg').showModal();$('dlg').scrollTop=0},
   flt:b=>saveSet({flt:b.dataset.v}),
   pli(b){const n=b.dataset.v;return saveSet({plis:{...S.plis,[n]:!S.plis?.[n]}})},
   hist(){return saveSet({hist:!S.hist})},
@@ -716,7 +784,7 @@ const act={
     $('dt').insertAdjacentHTML('afterend','<p class="soft">Facultatif. Crée un compte gratuit sur <a href="https://twelvedata.com/register" target="_blank" rel="noopener noreferrer" style="color:inherit">twelvedata.com</a>, copie ta clé et colle-la ici. L’offre gratuite couvre les actions américaines, 8 par minute. Le service voit les symboles demandés, jamais tes quantités ni tes montants. Pour arrêter, vide ce champ.</p>')},
   ouvre(){form('Page d’ouverture',[['o','Après le code, afficher','sel',opt({budget:'Budget du jour',achat:'Noter un achat'})]],{o:S.ouvre||'budget'},r=>saveSet({ouvre:r.o}))},
   verrou(){form('Verrouillage automatique',[['m','Redemander le code après','sel',opt({1:'1 minute',5:'5 minutes',15:'15 minutes',60:'1 heure'})]],{m:S.verrou??5},r=>saveSet({verrou:+r.m}))},
-  code(){form('Changer le code',[['a','Code actuel','mdp'],['n','Nouveau code, 6 caractères minimum','mdp'],['b','Nouveau code encore une fois','mdp']],{},async r=>{if(r.n!==r.b)return'Les deux nouveaux codes sont différents.';const e=await window.__socle.changerCode(r.a,r.n);if(e)return e;toast('Code changé. Fais une nouvelle sauvegarde.')})},
+  code(){form('Changer le code',[['a','Code actuel','mdp'],['n','Nouveau code, 8 caractères minimum','mdp'],['b','Nouveau code encore une fois','mdp']],{},async r=>{if(r.n!==r.b)return'Les deux nouveaux codes sont différents.';const e=await window.__socle.changerCode(r.a,r.n);if(e)return e;toast('Code changé. Fais une nouvelle sauvegarde.')})},
   ferme(){window.__socle.verrouiller()},
   gpay(){view='mensuel';ong='reg';route();renderPay()},gpro(){view='mensuel';ong='pro';route();renderPay()},gfin(){saveSet({guide:false}).then(()=>scrollTo(0,0))},obourse(){view='bourse';route()},mbourse(){saveSet({bourse:!S.bourse})},reglages(){vers('reglages')},bilan(){vers('bilan')},per(b){per=b.dataset.v;renderBilan()},
   tend(){const t=tendance();if(!t)return;const L=[["Aujourd’hui",t.now],['Plus haut',t.max],['Moyenne',t.moy],['Plus bas',t.min]],H=t.hist,W=300,y=v=>70-(v-t.min)/((t.max-t.min)||1)*60;
